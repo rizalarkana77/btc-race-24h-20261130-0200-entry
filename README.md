@@ -18,7 +18,11 @@ trailing stop, and otherwise sits in cash.
 - **It only trades a regime change, not a wobble.** Entry needs the
   30-bar EMA to cross above the 240-bar EMA *and* the close already
   30 bps clear of the slow EMA — a trend that has actually turned,
-  with follow-through. On the dev window that single trade nets
+  with follow-through — *and* a market loud enough for the exit to
+  work: ATR(90) at least 3 bps of price, so the trailing stop starts
+  at 54 bps or wider, about twice the round-trip cost. In a deader
+  market the stop would sit inside the fee band and any tick would
+  end the trade at a loss, so the bot stays in cash instead. On the dev window that single trade nets
   **+$16.34** after every fee, verified by the kit's own grader
   (`grade-local`, process driver): 2 trades, win rate 1.0, max
   drawdown 1.07%, 0 rejected orders, guardrails met, regrade
@@ -42,8 +46,9 @@ trailing stop, and otherwise sits in cash.
 ## Strategy
 
 - Entry: EMA(30) crosses above EMA(240), close ≥ 30 bps above
-  EMA(240), full size, at most 2 entries, 30-bar cooldown after an
-  exit, no new entries after scored bar 1400.
+  EMA(240), ATR(90) ≥ 3 bps of price (quiet-market guard), full
+  size, at most 2 entries, 30-bar cooldown after an exit, no new
+  entries after scored bar 1400.
 - Exit: close falls 18 × ATR(90) below the highest close since
   entry, or −150 bps under cost.
 - Probe: if never traded by scored bar 1400, buy $100, closed by the

@@ -9,9 +9,15 @@
 //   - Entry: the 30-bar EMA crosses above the 240-bar EMA (a regime
 //     change, not a wobble) AND the close already stands at least
 //     30 bps above the slow EMA (the cross has follow-through, not
-//     just a touch). Full size, at most 2 entries per window, a
-//     30-bar cooldown after every exit, no fresh entries after
-//     scored bar 1400.
+//     just a touch) AND the market is loud enough for the exit to
+//     work: ATR(90) at least 3 bps of price, so the 18xATR trail
+//     starts at 54 bps or wider — about twice the round-trip cost.
+//     In a deader market the trail would sit inside the fee band
+//     (the dev window's early crosses came with ATR near 1 bp, a
+//     ~20 bp trail) and any tick would stop the trade out at a
+//     loss; better to stay in cash. Full size, at most 2 entries
+//     per window, a 30-bar cooldown after every exit, no fresh
+//     entries after scored bar 1400.
 //   - Exit: a volatility-adaptive trailing stop — the close falls
 //     18 x ATR(90) below the highest close since entry — or a hard
 //     stop at -150 bps under cost. The ATR trail is wide when the
@@ -54,6 +60,10 @@ const DIST_BPS = 30;
 // Trailing stop: peak close since entry minus ATR_MULT x ATR(ATR_BARS).
 const ATR_BARS = 90;
 const ATR_MULT = 18;
+// Quiet-market guard: no cross entry while ATR(90) is under this many
+// bps of price (the trail would start narrower than ~2x the round-
+// trip cost). The probe below is exempt — it exists for quiet days.
+const MIN_ATR_BPS = 3;
 // Hard stop under cost, in bps.
 const STOP_LOSS_BPS = -150;
 // At most this many entries per window; bars to wait after an exit.
@@ -143,7 +153,9 @@ await runBars({
         entries < MAX_ENTRIES &&
         si <= LAST_ENTRY_BAR &&
         si - lastExitBar > COOLDOWN_BARS &&
-        ((close - emaSlow) / emaSlow) * 10_000 >= DIST_BPS
+        ((close - emaSlow) / emaSlow) * 10_000 >= DIST_BPS &&
+        atr !== null &&
+        (atr / close) * 10_000 >= MIN_ATR_BPS
       ) {
         const room = state.weightRoom(SYMBOL);
         const spend = room < state.cash ? room : state.cash;
